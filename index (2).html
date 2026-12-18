@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>zer0zen — archive index</title>
+<style>
+:root{color-scheme:dark}
+body{background:#050505;color:#d8d4cc;font-family:system-ui,sans-serif;margin:0;padding:24px}
+h1{font-weight:600;font-size:18px;letter-spacing:.2em;text-transform:uppercase;margin:0 0 4px}
+p.sub{color:#7a756c;font-size:13px;margin:0 0 24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px}
+.card{display:flex;flex-direction:column;text-decoration:none;color:inherit;background:#0d0d0d;border:1px solid #1d1d1d;border-radius:8px;overflow:hidden}
+.card img{width:100%;height:220px;object-fit:cover;display:block;background:#111}
+.card span{padding:8px 10px;font-size:12px;color:#a39e94;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card span i{font-style:normal;color:#6d8ba8}
+.card:hover{border-color:#3a3a3a}
+#st{color:#7a756c;font-size:13px;padding:40px 0}
+</style></head><body>
+<h1>zer0zen — archive index</h1>
+<p class="sub">Clic su un'immagine per aprirla; l'URL aperto è quello da incollare in Muse. Elenco letto in tempo reale dal repo.</p>
+<div class="grid" id="g"></div>
+<p id="st">Carico l'elenco dal repo…</p>
+<script>
+const INDEX_VERSION="v3 · 2026-12-18";
+const REPO='paololuk/zer0zen-art', BASE='https://paololuk.github.io/zer0zen-art/';
+const EXT=['png','jpg','jpeg','webp','gif'];
+function pulisci(path){
+  let n=path.split('/').pop().replace(/\.[^.]+$/,'');
+  n=n.replace(/^paolo_beck_/,'');
+  // contatore finale (_1, _2, ...) -> versione
+  let ver='';
+  const m=n.match(/_*?_(\d+)$/);
+  if(m){ ver=m[1]; n=n.slice(0, n.length-m[0].length); }
+  // via UUID se presente
+  n=n.replace(/_*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[a-z0-9_-]*$/i,'');
+  n=n.replace(/_+/g,' ').replace(/ +/g,' ').trim();
+  return {titolo:n, ver};
+}
+(async()=>{
+  try{
+    const r=await fetch(`https://api.github.com/repos/${REPO}/git/trees/main?recursive=1`);
+    const j=await r.json();
+    if(!j.tree) throw new Error(j.message||'risposta inattesa');
+    const files=j.tree.filter(t=>t.type==='blob' && EXT.includes(t.path.split('.').pop().toLowerCase()));
+    const conteggio={};
+    const viste=files.map(t=>{
+      const {titolo,ver}=pulisci(t.path);
+      const k=titolo.toLowerCase();
+      conteggio[k]=(conteggio[k]||0)+1;
+      const n=ver?parseInt(ver,10):conteggio[k];   // versione esplicita, o progressivo se manca
+      return {t, titolo, ver:n};
+    });
+    viste.sort((a,b)=>a.titolo.localeCompare(b.titolo,'it',{numeric:true}) || a.ver-b.ver);
+    const g=document.getElementById('g'); g.innerHTML='';
+    for(const {t,titolo,ver} of viste){
+      const u=BASE+encodeURI(t.path);
+      const a=document.createElement('a'); a.className='card'; a.href=u; a.target='_blank';
+      a.innerHTML=`<img loading="lazy" src="${u}" alt=""><span></span>`;
+      a.querySelector('span').textContent=titolo+' · v'+ver;
+      g.appendChild(a);
+    }
+    document.getElementById('st').textContent=viste.length+' opere · titoli puliti con numero di versione · aggiornato all\'apertura della pagina · index '+INDEX_VERSION;
+  }catch(e){
+    document.getElementById('st').textContent='Errore nel leggere il repo: '+e.message+' (se hai appena fatto un commit, riprova tra un minuto)';
+  }
+})();
+</script>
+<p style="color:#55504a;font-size:11px;margin-top:32px">index v3 · 2026-12-18</p></body></html>
